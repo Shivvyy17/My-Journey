@@ -1,0 +1,249 @@
+<div id="app"></div>
+<style>
+  #app {
+    --bg: #0b0f14;
+    --surface: #121821;
+    --surface-2: #171f2b;
+    --line: #232d3a;
+    --text: #e6edf3;
+    --muted: #7c8b9a;
+    --amber: #f2a93b;
+    --teal: #4fd1c5;
+    --green: #4ade80;
+    --red: #f2545b;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, "SF Mono", "Fira Code", "Cascadia Code", monospace;
+    padding: 28px 16px 60px;
+    min-height: 100vh;
+    box-sizing: border-box;
+  }
+  #app * { box-sizing: border-box; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  .header {
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+    border-radius: 10px;
+    padding: 22px 22px 18px;
+    margin-bottom: 22px;
+  }
+  .eyebrow { color: var(--teal); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 6px; }
+  .title { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 4px; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .clock-row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .clock { flex: 1 1 140px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 12px 14px; }
+  .clock .num { font-size: 24px; font-weight: 700; color: var(--amber); font-variant-numeric: tabular-nums; }
+  .clock .lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2px; }
+  .overall-bar-track { margin-top: 16px; height: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+  .overall-bar-fill { height: 100%; background: linear-gradient(90deg, var(--teal), var(--green)); transition: width 0.4s ease; }
+  .overall-pct { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .timeline { position: relative; padding-left: 22px; }
+  .timeline::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 1px; background: var(--line); }
+  .phase { position: relative; margin-bottom: 20px; }
+  .phase-dot { position: absolute; left: -22px; top: 22px; width: 11px; height: 11px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); }
+  .phase.active .phase-dot { border-color: var(--amber); box-shadow: 0 0 0 3px rgba(242,169,59,0.15); }
+  .phase.done .phase-dot { border-color: var(--green); background: var(--green); }
+  .phase-card { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; overflow: hidden; }
+  .phase-head { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 16px 10px; gap: 10px; flex-wrap: wrap; }
+  .phase-name { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-weight: 700; font-size: 15.5px; color: var(--text); }
+  .phase-tag { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--teal); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; margin-right: 6px; }
+  .phase-range { font-size: 11px; color: var(--teal); white-space: nowrap; }
+  .phase-goal { padding: 0 16px 10px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .phase-note { padding: 0 16px 10px; font-size: 11.5px; color: var(--amber); line-height: 1.5; font-style: italic; }
+  .phase-bar-track { height: 4px; background: var(--surface-2); margin: 0 16px; border-radius: 3px; overflow: hidden; }
+  .phase-bar-fill { height: 100%; background: var(--amber); }
+  .items { padding: 10px 12px 14px; }
+  .item { display: flex; align-items: flex-start; gap: 10px; padding: 7px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; line-height: 1.4; }
+  .item:hover { background: var(--surface-2); }
+  .item.checked .item-text { color: var(--muted); text-decoration: line-through; }
+  .checkbox { flex: none; width: 15px; height: 15px; margin-top: 2px; border: 1px solid var(--muted); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--bg); }
+  .item.checked .checkbox { background: var(--green); border-color: var(--green); }
+  .footer-note { margin-top: 22px; font-size: 11.5px; color: var(--muted); line-height: 1.6; border-top: 1px dashed var(--line); padding-top: 14px; }
+  .reset-btn { margin-top: 12px; background: transparent; border: 1px solid var(--line); color: var(--muted); font-family: inherit; font-size: 11px; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+  .reset-btn:hover { border-color: var(--red); color: var(--red); }
+</style>
+<script>
+(function(){
+  const PHASES = [
+    { id: "p1", name: "Data Analyst Bootcamp + CS50", tag: "August · condensed", range: "Aug 1 – Aug 31",
+      goal: "Skipping the deep CS-fundamentals track since coding basics are already solid. CS50 for the mental-model gaps (memory, algorithms, DB, C), Alex the Analyst for the analyst skillset. DSA runs daily alongside, not gated behind this.",
+      note: "Full CS50 with problem sets is 100+ hours — at this pace, take the lectures through Weeks 0-6 (C, arrays, algorithms, memory, data structures, Python, SQL) and skip the web/Flask weeks (8-10), which don't serve this goal.",
+      items: [
+        "Alex the Analyst — Excel fundamentals + pivot tables (Data Analyst Bootcamp playlist, youtube.com/@AlexTheAnalyst)",
+        "Alex the Analyst — SQL: joins, aggregations, subqueries, window functions",
+        "Alex the Analyst — Tableau or Power BI: build first real dashboard",
+        "Alex the Analyst — Python for analysts (pandas) + capstone dashboard pushed to GitHub",
+        "CS50 Week 0-1: Scratch intro + C (cs50.harvard.edu/x, or CS50 YouTube channel)",
+        "CS50 Week 2-3: Arrays + Algorithms (sorting/searching)",
+        "CS50 Week 4-5: Memory + Data Structures",
+        "CS50 Week 6-7: Python + SQL (overlaps directly with the Alex the Analyst SQL work)",
+        "Daily: DSA arrays/strings/binary search, 3-4 hrs/day — this never pauses",
+      ]
+    },
+    { id: "p2", name: "Data Structures & Algorithms", tag: "Parallel track · ~75d", range: "Aug 1 – Oct 14",
+      goal: "Think in tradeoffs. Runs in parallel with AI Engineering below.",
+      note: "Weight your time toward Greedy, Arrays & Strings, plus light Recursion and DP - that's where most interview value is. Don't rabbit-hole on obscure topics. Build: NeetCode 150, with a one-line pattern note per problem.",
+      items: [
+        "Complexity analysis: Big-O/Theta/Omega, amortized analysis",
+        "Linear structures: arrays, dynamic arrays, strings, linked lists, stacks, queues",
+        "Hashing: hash maps/sets, collisions, two-pointer & sliding-window patterns",
+        "Sorting & searching: merge/quick/heap sort, binary search variants",
+        "Recursion & backtracking: call stack, permutations/subsets/N-queens",
+        "Trees & heaps: BSTs, DFS/BFS traversals, tries, priority queues",
+        "Graphs: BFS/DFS, topological sort, Dijkstra, union-find (highest-leverage topic)",
+        "DP & greedy: memoization to tabulation, classic 1-D/2-D DP, provably-optimal greedy",
+        "Build: NeetCode 150 solved with a pattern-note journal",
+      ]
+    },
+    { id: "p3", name: "AI Engineering", tag: "Differentiator · ~60d", range: "Sep 1 – Oct 30",
+      goal: "This is what sets you apart. Runs in parallel with DSA above - use your existing NTPC RAG project as the base to extend.",
+      note: "Focus on MCP and building an agent that automates a real repetitive task of yours - that's what gets noticed. And practice judgment: telling a good AI response from a bad one is the thing companies stress most.",
+      items: [
+        "LLM mental model: tokenization, attention intuition, context windows, sampling",
+        "Call a model in code: chat API, system/user roles, streaming, structured JSON output",
+        "Prompt engineering: few-shot, chain-of-thought, decomposition, templating & versioning",
+        "Embeddings & vector search: similarity metrics, chunking, vector DBs",
+        "RAG: ingest-embed-retrieve-generate pipeline, re-ranking, grounding - extend the NTPC project",
+        "Tool use & agents: function calling, ReAct loop, multi-step agents, MCP",
+        "Evaluation & guardrails: eval sets, LLM-as-judge, regression tests, PII/prompt-injection defenses (most stressed by companies)",
+        "Adaptation: prompting vs RAG vs fine-tuning, LoRA/PEFT basics",
+        "Production: latency & cost optimization, caching, observability, streaming UX",
+        "Build: an MCP server automating a real repetitive task, wired into an agent, used daily",
+      ]
+    },
+    { id: "p4", name: "AI & Agentic System Design", tag: "Capstone · ~45d", range: "Nov 1 – Dec 15",
+      goal: "Architect systems that scale and stay reliable, then apply it to AI - where agents fit into existing systems.",
+      note: "Learn the classic basics first, then spend your time on the real question: where and how do AI agents fit into existing systems? That's what companies actually care about right now.",
+      items: [
+        "Fundamentals & estimation: latency numbers, capacity math, throughput/latency/consistency tradeoffs",
+        "Scaling: horizontal vs vertical, load balancing, multi-layer caching",
+        "Data at scale: SQL vs NoSQL, replication, sharding, CAP theorem",
+        "Async & decoupling: message queues, pub/sub, event-driven architecture, idempotency",
+        "Designing AI systems: production RAG pipelines, model serving/autoscaling, batching, evals at scale",
+        "Agentic system design: multi-agent orchestration, tool routing, memory, guardrails for long-running workflows",
+        "Reliability: rate limiting, circuit breakers, failure modes, SLO monitoring",
+        "Build: design where an agent slots into a system you know, diagram it, present it like an interview answer",
+      ]
+    },
+    { id: "p5", name: "Outreach & Applications", tag: "Parallel start · Nov+", range: "Nov 1 – Dec 15",
+      goal: "Starts once DSA + AI Engineering are solid - don't wait for System Design to finish before applying.",
+      items: [
+        "Resume built around GenAI-specific titles at product companies/GCCs/funded startups",
+        "LinkedIn + GitHub polished, IITM BS in Data Science front and center",
+        "AI/SDE internship applications alongside full-time applications",
+        "Cold outreach: 10 people/week",
+        "Weekly mock interviews begin",
+      ]
+    },
+    { id: "p6", name: "Interview Season", tag: "Close it out", range: "Dec 15 – Feb 28",
+      goal: "DSA revision, AI system design mocks, behavioral prep, and negotiating the offer.",
+      items: [
+        "DSA: daily revision + timed practice",
+        "Mock AI/agentic system design interviews",
+        "Behavioral & HR round prep",
+        "Applications: keep the pipeline full weekly",
+        "Offer negotiation - hold for 15+ LPA where you can",
+      ]
+    },
+  ];
+
+  const STORAGE_KEY = "shivani-roadmap-progress-v2";
+  let state = {};
+
+  function allItemIds() {
+    const ids = [];
+    PHASES.forEach(p => p.items.forEach((_, i) => ids.push(p.id + "-" + i)));
+    return ids;
+  }
+
+  async function loadState() {
+    try {
+      const res = await window.storage.get(STORAGE_KEY, false);
+      state = res && res.value ? JSON.parse(res.value) : {};
+    } catch (e) { state = {}; }
+    render();
+  }
+
+  async function saveState() {
+    try { await window.storage.set(STORAGE_KEY, JSON.stringify(state), false); } catch (e) {}
+  }
+
+  function toggle(id) { state[id] = !state[id]; saveState(); render(); }
+  function daysBetween(a, b) { return Math.round((b - a) / 86400000); }
+
+  function render() {
+    const app = document.getElementById("app");
+    const today = new Date();
+    const placementStart = new Date("2026-11-01T00:00:00");
+    const dsaDeadline = new Date("2027-01-01T00:00:00");
+    const daysToPlacement = daysBetween(today, placementStart);
+    const daysToDsa = daysBetween(today, dsaDeadline);
+    const total = allItemIds().length;
+    const done = allItemIds().filter(id => state[id]).length;
+    const overallPct = Math.round((done / total) * 100);
+
+    let phasesHtml = "";
+    PHASES.forEach(p => {
+      const ids = p.items.map((_, i) => p.id + "-" + i);
+      const doneCount = ids.filter(id => state[id]).length;
+      const pct = Math.round((doneCount / ids.length) * 100);
+      const isDone = pct === 100;
+      const isActive = pct > 0 && pct < 100;
+      let itemsHtml = "";
+      p.items.forEach((text, i) => {
+        const id = p.id + "-" + i;
+        const checked = !!state[id];
+        itemsHtml += `
+          <div class="item ${checked ? "checked" : ""}" data-id="${id}">
+            <div class="checkbox">${checked ? "✓" : ""}</div>
+            <div class="item-text">${text}</div>
+          </div>`;
+      });
+      phasesHtml += `
+        <div class="phase ${isDone ? "done" : isActive ? "active" : ""}">
+          <div class="phase-dot"></div>
+          <div class="phase-card">
+            <div class="phase-head">
+              <div class="phase-name"><span class="phase-tag">${p.tag}</span>${p.name}</div>
+              <div class="phase-range">${p.range}</div>
+            </div>
+            <div class="phase-goal">${p.goal}</div>
+            ${p.note ? `<div class="phase-note">${p.note}</div>` : ""}
+            <div class="phase-bar-track"><div class="phase-bar-fill" style="width:${pct}%"></div></div>
+            <div class="items">${itemsHtml}</div>
+          </div>
+        </div>`;
+    });
+
+    app.innerHTML = `
+      <div class="wrap">
+        <div class="header">
+          <div class="eyebrow">Zero to Hired · Mission Clock</div>
+          <div class="title">Shivani's AI Engineer Roadmap</div>
+          <div class="subtitle">Started Jul 28, 2026 · Target: 15+ LPA offer by Dec-Feb · Track structure adapted from Nimish Kumar's roadmap</div>
+          <div class="clock-row">
+            <div class="clock"><div class="num">${daysToPlacement}</div><div class="lbl">days to outreach start</div></div>
+            <div class="clock"><div class="num">${daysToDsa}</div><div class="lbl">days to DSA deadline</div></div>
+            <div class="clock"><div class="num">${done}/${total}</div><div class="lbl">tasks checked off</div></div>
+          </div>
+          <div class="overall-bar-track"><div class="overall-bar-fill" style="width:${overallPct}%"></div></div>
+          <div class="overall-pct">${overallPct}% complete overall</div>
+        </div>
+        <div class="timeline">${phasesHtml}</div>
+        <div class="footer-note">
+          Tap any line to check it off - progress saves automatically. DSA runs daily starting now, straight through October. AI Engineering stacks on top from September. Your NTPC RAG project is the base the AI Engineering track builds on, not a from-scratch restart.
+          <div><button class="reset-btn" id="resetBtn">Reset all progress</button></div>
+        </div>
+      </div>`;
+
+    app.querySelectorAll(".item").forEach(el => {
+      el.addEventListener("click", () => toggle(el.getAttribute("data-id")));
+    });
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      if (confirm("Reset all checked progress?")) { state = {}; saveState(); render(); }
+    });
+  }
+
+  loadState();
+})();
+</script>
